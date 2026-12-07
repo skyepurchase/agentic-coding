@@ -11,7 +11,7 @@
 # logins), it prints the exact command to run, then the check shows what is left.
 #
 # Checks: Pi's version; that the shell's sandbox starts and runs a command (on the course's
-# scripted model, offline); the login to the endpoint; Codex's ChatGPT login, the fallback. Exits 1
+# scripted model, offline); the login to the endpoint; MISTRAL_API_KEY, the fallback. Exits 1
 # if one fails.
 # When OpenCode is installed and the endpoint login is done, writes ~/.config/rhi/opencode.json,
 # OpenCode's provider for the endpoint, read only when OPENCODE_CONFIG names it.
@@ -130,17 +130,12 @@ if grep -q 'rhi token' "$HOME/.claude/settings.json" 2>/dev/null; then
     "remove apiKeyHelper, and ANTHROPIC_BASE_URL and CLAUDE_CODE_AUTO_COMPACT_WINDOW in env, from ~/.claude/settings.json"
 fi
 
-# The fallback is the Codex CLI's ChatGPT login: Pi reads the access token from Codex's auth.json,
-# as backend.ts does, and Codex renews it.
-codex_auth="${CODEX_HOME:-$HOME/.codex}/auth.json"
-if ! command -v codex >/dev/null 2>&1; then
-  todo "install Codex: the fallback runs on its ChatGPT login" "curl -fsSL https://chatgpt.com/codex/install.sh | sh"
-elif [ -f "$codex_auth" ] && (cd "$harness" && mise exec -- node -e \
-    'process.exit(typeof JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).tokens?.access_token === "string" ? 0 : 1)' \
-    "$codex_auth") 2>/dev/null; then
-  ok "Codex is logged in to ChatGPT, the fallback"
+# The fallback is Mistral's API, on the model GLM-5.3: Pi reads the key from MISTRAL_API_KEY, as
+# backend.ts does.
+if [ -n "${MISTRAL_API_KEY:-}" ]; then
+  ok "MISTRAL_API_KEY is set, the fallback"
 else
-  todo "log Codex in to ChatGPT: the fallback runs on that login (add --device-auth on WSL or over SSH)" "codex login"
+  todo "set MISTRAL_API_KEY: the fallback runs Mistral's GLM-5.3 on that key" "export MISTRAL_API_KEY=<key> in your shell profile"
 fi
 
 if [ -n "$endpoint" ] && command -v opencode >/dev/null 2>&1 && [ ! -f "$rhi_config/opencode.json" ]; then

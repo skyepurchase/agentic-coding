@@ -489,8 +489,8 @@ figure:has(> [data-prob-chart]) > figcaption { color: var(--secondary); margin-b
             <p>Point at the header: under Extensions, <code>scratch.ts</code> is ours. <code>backend.ts</code> is the model and <code>presenter.ts</code> your <code>/step</code> shortcut, neither part of the build. Ignore the fd and ripgrep warnings: they belong to Pi’s own search tools, which are off.</p>
             <p>Fallbacks: if an edit breaks, <code>/step</code> and that step’s name put its code back; if the network fails, open the rehearsal you exported before class.</p>
             <div class="notes-prompt">
-              <p>If the endpoint is down, quit Pi and start it on the ChatGPT subscription instead: <button type="button" data-copy="pi-fallback" data-copy-what="the fallback command" hidden>Copy</button><span class="visually-hidden" data-copy-status role="status"></span></p>
-              <pre id="pi-fallback">cd sessions/02-agent-harness/cursus/demos/harness &amp;&amp; mise exec -- npm run --silent pi -- --model openai-codex/gpt-6-luna</pre>
+              <p>If the endpoint is down, quit Pi and start it on Mistral's API instead: <button type="button" data-copy="pi-fallback" data-copy-what="the fallback command" hidden>Copy</button><span class="visually-hidden" data-copy-status role="status"></span></p>
+              <pre id="pi-fallback">cd sessions/02-agent-harness/cursus/demos/harness &amp;&amp; mise exec -- npm run --silent pi -- --model mistral/GLM-5.3</pre>
             </div>
             <p><strong>Transition:</strong> “Step 0: the model alone.”</p>
           </div>

@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import zlib from 'node:zlib';
 
 // The live build works without a model key: Pi starts with the flags of `npm run pi` and a scripted
 // model (scripted-model.ts), and each part of solution.ts, and each Step 3 block of the runbook, does
@@ -173,87 +172,42 @@ test('backend.ts sends the build to the address `rhi login` stored, with the key
   }
 });
 
-test('backend.ts runs the fallback on the ChatGPT login `codex login` stored, and has Codex renew it near expiry', async () => {
+test('backend.ts runs the fallback on Mistral\'s API, with the key `MISTRAL_API_KEY` holds', async () => {
   const requests = [];
   const server = http.createServer((request, response) => {
-    const chunks = [];
-    request.on('data', chunk => chunks.push(chunk));
+    let body = '';
+    request.on('data', chunk => { body += chunk; });
     request.on('end', () => {
-      // Pi compresses the body with zstd, as the Codex backend accepts, when its Node can.
-      // A body it cannot read is an error Pi reports, instead of a request left waiting.
-      try {
-        const body = Buffer.concat(chunks);
-        const json = request.headers['content-encoding'] === 'zstd' ? zlib.zstdDecompressSync(body) : body;
-        requests.push({ url: request.url, authorization: request.headers.authorization, account: request.headers['chatgpt-account-id'], model: JSON.parse(json).model });
-      } catch (error) {
-        response.writeHead(500).end(String(error));
-        return;
-      }
-      const event = data => response.write(`data: ${JSON.stringify(data)}\n\n`);
+      requests.push({ url: request.url, authorization: request.headers.authorization, body: JSON.parse(body) });
+      const chunk = data => response.write(`data: ${JSON.stringify(data)}\n\n`);
       response.writeHead(200, { 'content-type': 'text/event-stream' });
-      event({ type: 'response.output_item.done', output_index: 0, item: { type: 'message', id: 'm', role: 'assistant', content: [{ type: 'output_text', text: 'pong' }] } });
-      event({ type: 'response.completed', response: { id: 'r', status: 'completed', usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } } });
-      response.end();
+      chunk({ id: 'c', object: 'chat.completion.chunk', model: 'GLM-5.3', choices: [{ index: 0, delta: { role: 'assistant', content: 'pong' }, finish_reason: null }] });
+      chunk({ id: 'c', object: 'chat.completion.chunk', model: 'GLM-5.3', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] });
+      response.end('data: [DONE]\n\n');
     });
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
-    // An access token as ChatGPT issues it: a JWT whose middle part holds its expiry and its account,
-    // here in standard base64, which Pi and backend.ts both decode.
-    const token = (days, account) => [{ alg: 'none' }, { exp: Math.floor(Date.now() / 1000 + days * 86_400), 'https://api.openai.com/auth': { chatgpt_account_id: account } }]
-      .map(part => Buffer.from(JSON.stringify(part)).toString('base64').replace(/=+$/, '')).join('.') + '.signature';
-    const login = access => JSON.stringify({ auth_mode: 'chatgpt', tokens: { access_token: access } });
-    const renewed = token(10, 'account-renewed');
-
-    // Codex, as far as backend.ts uses it: `codex app-server` answers `initialize`, then, once told
-    // `initialized`, renews the login on `account/read` with `refreshToken`, and notes the renewal.
-    const bin = tempDir();
-    writeFileSync(path.join(bin, 'app-server.mjs'), `
-      import { appendFileSync, writeFileSync } from 'node:fs';
-      import { createInterface } from 'node:readline';
-      const reply = id => process.stdout.write(JSON.stringify({ id, result: {} }) + '\\n');
-      let initialized = false;
-      createInterface({ input: process.stdin }).on('line', line => {
-        const message = JSON.parse(line);
-        if (message.method === 'initialize') reply(message.id);
-        if (message.method === 'initialized') initialized = true;
-        if (message.method === 'account/read' && initialized && message.params.refreshToken) {
-          writeFileSync(process.env.CODEX_HOME + '/auth.json', ${JSON.stringify(login(renewed))});
-          appendFileSync(process.env.CODEX_HOME + '/renewals', 'renewed\\n');
-          reply(message.id);
-        }
-      });
-    `);
-    writeFileSync(path.join(bin, 'codex'), `#!/bin/sh\n[ "$1" = app-server ] && exec "${process.execPath}" "${path.join(bin, 'app-server.mjs')}"\nexit 1\n`, { mode: 0o755 });
-
-    // One run of the fallback command on a Codex login holding `access`. Pi has no login of its own,
-    // and its settings send openai-codex to the stub server, over SSE. Returns how many times Codex
-    // renewed the login.
-    const run = async access => {
-      const home = tempDir();
-      writeFileSync(path.join(home, 'auth.json'), login(access));
+    // One run of the fallback command on the key `MISTRAL_API_KEY` holds. Pi's settings send
+    // mistral to the stub server, over SSE.
+    const run = async key => {
       const agent = tempDir();
-      writeFileSync(path.join(agent, 'models.json'), JSON.stringify({ providers: { 'openai-codex': { baseUrl: `http://127.0.0.1:${server.address().port}` } } }));
-      writeFileSync(path.join(agent, 'settings.json'), JSON.stringify({ transport: 'sse' }));
-      const result = await pi(workspace(), path.join(build, 'scratch.ts'), {
-        prompts: ['ping'], model: ['--model', 'openai-codex/gpt-6-luna'],
-        env: { CODEX_HOME: home, PI_CODING_AGENT_DIR: agent, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+      writeFileSync(path.join(agent, 'models.json'), JSON.stringify({ providers: { mistral: { baseUrl: `http://127.0.0.1:${server.address().port}` } } }));
+      return pi(workspace(), path.join(build, 'scratch.ts'), {
+        prompts: ['ping'], model: ['--model', 'mistral/GLM-5.3'],
+        env: { MISTRAL_API_KEY: key, PI_CODING_AGENT_DIR: agent },
       });
-      assert.equal(result.code, 0, result.stderr);
-      assert.equal(result.stdout.trim(), 'pong');
-      const renewals = path.join(home, 'renewals');
-      return existsSync(renewals) ? readFileSync(renewals, 'utf8').trim().split('\n').length : 0;
     };
 
-    // Five days left: Pi sends Codex's token as it is, and Codex is not asked to renew it.
-    const current = token(5, 'account-current');
-    assert.equal(await run(current), 0);
-    assert.deepEqual(requests.at(-1), { url: '/codex/responses', authorization: `Bearer ${current}`, account: 'account-current', model: 'gpt-6-luna' });
+    // With a key: Pi sends it as the bearer token, and asks for the model `GLM-5.3`.
+    const result = await run('mistral_test_key');
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'pong');
+    assert.deepEqual(requests.at(-1), { url: '/chat/completions', authorization: 'Bearer mistral_test_key', body: { model: 'GLM-5.3' } });
 
-    // An hour left: Codex renews it first, once, and Pi sends the renewed token.
-    assert.equal(await run(token(1 / 24, 'account-expiring')), 1);
-    assert.deepEqual(requests.at(-1), { url: '/codex/responses', authorization: `Bearer ${renewed}`, account: 'account-renewed', model: 'gpt-6-luna' });
-    assert.equal(requests.length, 2);
+    // Without one: the fallback is absent, and Pi cannot start on it.
+    assert.notEqual((await run(undefined)).code, 0);
+    assert.equal(requests.length, 1);
   } finally {
     server.close();
   }

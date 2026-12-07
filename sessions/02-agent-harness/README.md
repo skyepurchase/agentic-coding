@@ -29,8 +29,8 @@ bash setup/session-02-agent-harness.sh
 ```
 
 It installs Node, Pi, pi-sandbox and `rhi`, then prints what is left: the sandbox's system
-programs, the login to the course endpoint, and Codex's login to a ChatGPT subscription, the
-fallback (`codex login`). The tests need neither login, only the sandbox's programs.
+programs, the login to the course endpoint, and `MISTRAL_API_KEY`, the key of the fallback
+(Mistral's `GLM-5.3`). The tests need neither login, only the sandbox's programs.
 
 ## Tests
 

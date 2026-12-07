@@ -47,7 +47,7 @@ function flags(dir) {
     .map(flag => flag.startsWith('../') ? path.resolve(dir, 'workspace', flag) : flag);
 }
 
-// The caller's environment, without its own PARTS, and with the settings of Pi, rhi and Codex in
+// The caller's environment, without its own PARTS, and with the settings of Pi and rhi in
 // temporary folders.
 function environment(env = {}) {
   const { PARTS, ...rest } = process.env;

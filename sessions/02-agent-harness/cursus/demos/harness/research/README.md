@@ -27,8 +27,8 @@ cd sessions/02-agent-harness/cursus/demos/harness && PARTS=none mise exec -- npm
 ```
 
 If a part fails to load, Pi names it and the error, and runs without it. Fix it, then type `/reload`.
-If the course endpoint is down, add `-- --model openai-codex/gpt-6-luna` to any command: the
-fallback, on the ChatGPT login of the Codex CLI (`codex login`, done during setup). On Windows, run it in WSL: the shell's sandbox runs on Linux
+If the course endpoint is down, add `-- --model mistral/GLM-5.3` to any command: the
+fallback, Mistral's API on the key `MISTRAL_API_KEY` holds (set during setup). On Windows, run it in WSL: the shell's sandbox runs on Linux
 and macOS.
 
 ## The harness as shipped

@@ -245,12 +245,12 @@ Then `/new` again and ask "When is our deadline?": 12 December, from the system 
 ## If the endpoint is down
 
 When `rhi status` shows `coursework` unavailable, or Pi reports `no_session`, `warming` or
-`capacity_unavailable`, switch to the fallback: a ChatGPT subscription, through Pi's built-in
-provider `openai-codex`, on the Codex CLI's login (`codex login`, done during setup). Quit Pi with
+`capacity_unavailable`, switch to the fallback: Mistral's API, on the model `GLM-5.3`, with the key
+`MISTRAL_API_KEY` holds. Quit Pi with
 Ctrl+D and start it again with the model as one more flag:
 
 ```sh
-cd sessions/02-agent-harness/cursus/demos/harness && mise exec -- npm run --silent pi -- --model openai-codex/gpt-6-luna
+cd sessions/02-agent-harness/cursus/demos/harness && mise exec -- npm run --silent pi -- --model mistral/GLM-5.3
 ```
 
 The last `--model` wins. Sub-agents start with the same flags, so they use the fallback too. The
@@ -266,8 +266,9 @@ Quit Pi with Ctrl+D, then reset as in [Before class](#before-class).
 
 - If Pi stops on `Model "rhi/coursework" not found`, `rhi` has no endpoint stored: run the login of
   the [setup](../../../../../../setup/session-02-agent-harness.md#3--log-in-to-the-course-endpoint).
-- If Pi stops on `No API key found for openai-codex`, Codex is not logged in to ChatGPT: run
-  `codex login` ([setup](../../../../../../setup/session-02-agent-harness.md#4--log-codex-in-to-chatgpt-the-fallback)),
+- If Pi stops on `Model "mistral/GLM-5.3" not found`, `MISTRAL_API_KEY` is not set in that terminal:
+  export it
+  ([setup](../../../../../../setup/session-02-agent-harness.md#4--set-mistral_api_key-the-fallback)),
   then start Pi again.
 - If a reload reports an error, `/step` with that step's name puts its code back in place.
 - To run the finished harness:
